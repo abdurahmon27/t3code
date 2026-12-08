@@ -46,6 +46,12 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+// Native window controls overlay the right edge; the activity bar covers part of their width.
+const SIDEBAR_HEADER_STYLE = {
+  paddingRight:
+    "max(0.75rem, calc(var(--workspace-window-controls-inset, 0px) - var(--activity-bar-width, 0px)))",
+} as const;
+
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
 }: {
@@ -69,6 +75,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
         isElectron && "drag-region",
       )}
+      style={SIDEBAR_HEADER_STYLE}
     >
       {backdropVariant ? <SidebarStageBackdrop variant={backdropVariant} /> : null}
       <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">

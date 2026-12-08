@@ -67,6 +67,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { SidebarActivityBar } from "./sidebar/SidebarActivityBar";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -390,7 +391,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     <div
       ref={appShellCommandsRef}
       className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
+        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center md:hidden",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -418,6 +419,11 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     </div>
   );
 }
+
+// The sidebar sits on the right, so its header no longer makes room for the window's left controls.
+const SIDEBAR_INNER_STYLE = {
+  "--workspace-titlebar-content-left": "var(--sidebar-content-inset, 0.5rem)",
+} as CSSProperties;
 
 export function AppSidebarLayout({
   children,
@@ -481,11 +487,12 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
+        {children}
         {showSidebar ? (
           <>
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
-              side="left"
+              side="right"
               collapsible="offcanvas"
               data-app-sidebar=""
               {...sidebarArea}
@@ -501,14 +508,14 @@ export function AppSidebarLayout({
                 storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
                 onResize: setSidebarWidth,
               }}
-              style={windowControlsInsetStyle}
+              style={SIDEBAR_INNER_STYLE}
             >
               <ThreadSidebar routeReveal={sidebarRouteReveal} />
               <SidebarRail onDoubleClick={resetSidebarWidth} />
             </Sidebar>
+            <SidebarActivityBar isElectron={isElectron} />
           </>
         ) : null}
-        {children}
         <BackgroundThreadAnnouncer />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}

@@ -293,6 +293,11 @@ import {
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
 import {
+  FOCUS_THREAD_SEARCH_EVENT,
+  publishSidebarTabCounts,
+  useSidebarTab,
+} from "./sidebar/sidebarTab";
+import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
@@ -498,8 +503,11 @@ function useSidebarThreads(input: {
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
+  const [sidebarTab] = useSidebarTab();
+  // The activity bar's Working tab needs the shelf even when the setting leaves it off.
   const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+    (useClientSettings((s) => s.sidebarWorkingShelfEnabled) || sidebarTab === "working") &&
+    folderGroups === null;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -507,21 +515,25 @@ function useSidebarThreads(input: {
   const nowMinute = useNowMinute();
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  const [settledShelfExpanded, setSettledShelfExpanded] = useLocalStorage(
+  const [storedSettledShelfExpanded, setSettledShelfExpanded] = useLocalStorage(
     SETTLED_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
-  const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useLocalStorage(
+  const [storedSnoozedShelfExpanded, setSnoozedShelfExpanded] = useLocalStorage(
     SNOOZED_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
-  const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
+  const [storedWorkingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
+  // A tab opened from the activity bar lists its whole section.
+  const settledShelfExpanded = storedSettledShelfExpanded || sidebarTab === "settled";
+  const snoozedShelfExpanded = storedSnoozedShelfExpanded || sidebarTab === "snoozed";
+  const workingShelfExpanded = storedWorkingShelfExpanded || sidebarTab === "working";
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
@@ -631,6 +643,8 @@ function useSidebarThreads(input: {
   return {
     ...partition,
     threads,
+    sidebarTab,
+    workingShelfEnabled,
     searchableThreads: [
       ...pinnedThreads,
       ...activeThreads,
@@ -1084,6 +1098,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for the activity bar's Search button
+  useEffect(() => {
+    const focusSearch = () => threadSearchInputRef.current?.focus();
+    window.addEventListener(FOCUS_THREAD_SEARCH_EVENT, focusSearch);
+    return () => window.removeEventListener(FOCUS_THREAD_SEARCH_EVENT, focusSearch);
+  }, []);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
   const [scrollActiveSearchResult, setScrollActiveSearchResult] = useState(true);
@@ -1380,6 +1400,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    sidebarTab,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -1399,6 +1420,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
+  const workingCount = workingThreads.length;
+  const pinnedCount = pinnedThreads.length;
+  const snoozedCount = snoozedThreads.length;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes section counts to the activity bar, which renders outside this list
+  useEffect(() => {
+    publishSidebarTabCounts({
+      all: 0,
+      working: workingCount,
+      pinned: pinnedCount,
+      snoozed: snoozedCount,
+      settled: settledCount,
+    });
+  }, [workingCount, pinnedCount, snoozedCount, settledCount]);
 
   const setThreadGroups = useSetThreadGroups();
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
@@ -2050,7 +2084,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     onDrop: dropThreadContextDrag,
     commitReleasePosition: true,
   };
-  const dndSensors = useSensors(useSensor(SidebarPointerSensor, pointerSensorOptions));
+  const allDndSensors = useSensors(useSensor(SidebarPointerSensor, pointerSensorOptions));
+  const noDndSensors = useSensors();
+  // Drag order spans every section, so a filtered tab cannot place a drop correctly.
+  const dndSensors = sidebarTab === "all" ? allDndSensors : noDndSensors;
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
@@ -2320,6 +2357,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         0
     ) {
       return [];
+    }
+    if (sidebarTab !== "all") {
+      switch (sidebarTab) {
+        case "pinned":
+          return [{ kind: "marker", marker: "pinned-header" }, ...rowsOf(pinnedThreads, "pinned")];
+        case "working":
+          return [
+            { kind: "marker", marker: "working-header" },
+            ...rowsOf(visibleWorkingThreads, "working"),
+          ];
+        case "snoozed":
+          return [
+            { kind: "marker", marker: "snoozed-header" },
+            ...rowsOf(visibleSnoozedThreads, "snoozed"),
+          ];
+        case "settled":
+          return [
+            { kind: "marker", marker: "settled-header" },
+            { kind: "marker", marker: "settled-placeholder" },
+            ...rowsOf(renderedSettledThreads, "settled"),
+          ];
+      }
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
     const pinnedRows = rowsOf(pinnedThreads, "pinned");
