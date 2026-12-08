@@ -163,6 +163,35 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-native-controls-inset: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
   );
+  --workspace-window-controls-inset: var(--workspace-native-controls-inset);
+}
+
+/* Right-hand thread sidebar with an activity bar on the window edge: the native window
+   controls sit over the bar and sidebar, so content only reserves what they leave uncovered. */
+@media (width >= 48rem) {
+  [data-slot="sidebar-wrapper"]:has(> [data-activity-bar]) {
+    --activity-bar-width: 3rem;
+    --activity-bar-offset: var(--activity-bar-width);
+    --sidebar-open-width: 0px;
+    --workspace-titlebar-content-left: max(
+      var(--workspace-gutter-start),
+      var(--workspace-controls-left)
+    ) !important;
+    --workspace-native-controls-inset: max(
+      0px,
+      calc(
+        var(--workspace-window-controls-inset, 0px) - var(--activity-bar-width) -
+          var(--sidebar-open-width)
+      )
+    );
+    --workspace-controls-right: calc(
+      env(safe-area-inset-right) + 0.75rem + var(--activity-bar-width) + var(--sidebar-open-width) +
+        var(--workspace-native-controls-inset)
+    );
+  }
+  [data-slot="sidebar-wrapper"][data-sidebar-state="expanded"]:has(> [data-activity-bar]) {
+    --sidebar-open-width: var(--sidebar-width);
+  }
 }
 
 /* The font tokens are declared outside the inline theme so utilities reference
