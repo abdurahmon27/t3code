@@ -2002,27 +2002,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ) {
       return [];
     }
+    // A filtered tab lists its section from the top; the activity bar already names and counts it.
     if (sidebarTab !== "all") {
-      switch (sidebarTab) {
-        case "pinned":
-          return [{ kind: "marker", marker: "pinned-header" }, ...rowsOf(pinnedThreads, "pinned")];
-        case "working":
-          return [
-            { kind: "marker", marker: "working-header" },
-            ...rowsOf(visibleWorkingThreads, "working"),
-          ];
-        case "snoozed":
-          return [
-            { kind: "marker", marker: "snoozed-header" },
-            ...rowsOf(visibleSnoozedThreads, "snoozed"),
-          ];
-        case "settled":
-          return [
-            { kind: "marker", marker: "settled-header" },
-            { kind: "marker", marker: "settled-placeholder" },
-            ...rowsOf(renderedSettledThreads, "settled"),
-          ];
-      }
+      const tabRows = {
+        pinned: () => rowsOf(pinnedThreads, "pinned"),
+        working: () => rowsOf(visibleWorkingThreads, "working"),
+        snoozed: () => rowsOf(visibleSnoozedThreads, "snoozed"),
+        settled: () => rowsOf(renderedSettledThreads, "settled"),
+      } as const;
+      return tabRows[sidebarTab]();
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
     const pinnedRows = rowsOf(pinnedThreads, "pinned");
@@ -3742,9 +3730,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             break;
                         }
                       }
+                      if (
+                        sidebarTab !== "all" &&
+                        !sidebarListItems.some((i) => i.kind === "thread")
+                      ) {
+                        items.push(
+                          <li
+                            key="activity-tab-empty"
+                            className="list-none px-3 py-6 text-center text-muted-foreground text-xs"
+                          >
+                            {gt("Nothing here right now")}
+                          </li>,
+                        );
+                      }
                       return items;
                     })()}
-                    {settledShelfExpanded && hiddenSettledCount > 0 ? (
+                    {settledShelfExpanded &&
+                    hiddenSettledCount > 0 &&
+                    (sidebarTab === "all" || sidebarTab === "settled") ? (
                       <li className="list-none">
                         <button
                           type="button"
