@@ -33,11 +33,11 @@ export function SidebarActivityBar({ isElectron }: { isElectron: boolean }) {
   const counts = useSidebarTabCounts();
 
   const tabs: ReadonlyArray<{ id: SidebarTab; label: string; icon: LucideIcon }> = [
-    { id: "all", label: gt("All threads"), icon: MessagesSquareIcon },
-    { id: "working", label: gt("Working"), icon: ActivityIcon },
-    { id: "pinned", label: gt("Pinned"), icon: PinIcon },
-    { id: "snoozed", label: gt("Snoozed"), icon: AlarmClockIcon },
-    { id: "settled", label: gt("Done"), icon: CircleCheckBigIcon },
+    { id: "all", label: gt`All threads`, icon: MessagesSquareIcon },
+    { id: "working", label: gt`Working`, icon: ActivityIcon },
+    { id: "pinned", label: gt`Pinned`, icon: PinIcon },
+    { id: "snoozed", label: gt`Snoozed`, icon: AlarmClockIcon },
+    { id: "settled", label: gt`Done`, icon: CircleCheckBigIcon },
   ];
 
   // Clicking the open tab hides the sidebar, like VS Code; any other tab opens it on that tab.
@@ -59,7 +59,7 @@ export function SidebarActivityBar({ isElectron }: { isElectron: boolean }) {
 
   return (
     <nav
-      aria-label={gt("Thread views")}
+      aria-label={gt`Thread views`}
       className="relative z-20 hidden h-svh w-(--activity-bar-width) shrink-0 flex-col items-center border-l border-sidebar-border bg-sidebar text-sidebar-foreground md:flex"
       data-activity-bar=""
     >
@@ -74,7 +74,7 @@ export function SidebarActivityBar({ isElectron }: { isElectron: boolean }) {
         {tabs.map(({ id, label, icon }) => (
           <ActivityBarButton
             key={id}
-            label={id === "all" ? gt("{label} (click again to hide)", { label }) : label}
+            label={id === "all" ? gt`${label} (click again to hide)` : label}
             icon={icon}
             active={open && tab === id}
             count={id === "all" ? 0 : counts[id]}
@@ -84,9 +84,9 @@ export function SidebarActivityBar({ isElectron }: { isElectron: boolean }) {
         ))}
       </div>
       <div className="mt-auto flex w-full flex-col items-center gap-1 pb-3">
-        <ActivityBarButton label={gt("Search threads")} icon={SearchIcon} onClick={focusSearch} />
+        <ActivityBarButton label={gt`Search threads`} icon={SearchIcon} onClick={focusSearch} />
         <ActivityBarButton
-          label={gt("Settings")}
+          label={gt`Settings`}
           icon={SettingsIcon}
           active={settingsOpen}
           onClick={() => void navigate({ to: "/settings" })}

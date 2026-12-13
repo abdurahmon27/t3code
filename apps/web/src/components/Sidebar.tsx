@@ -4180,7 +4180,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           key="activity-tab-empty"
                           className="list-none px-3 py-6 text-center text-muted-foreground text-xs"
                         >
-                          {gt("Nothing here right now")}
+                          {gt`Nothing here right now`}
                         </li>,
                       );
                     }
